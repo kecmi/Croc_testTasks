@@ -1,0 +1,159 @@
+CREATE TABLE Client (
+    client_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    phone TEXT,
+    email TEXT
+);
+
+INSERT INTO Client (name, phone, email) VALUES
+('ООО Альфа', '89990000001', 'alpha@mail.ru'),
+('ООО Бета', '89990000002', 'beta@mail.ru');
+
+
+CREATE TABLE Employee (
+    employee_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    full_name TEXT NOT NULL,
+    position TEXT,
+    phone TEXT,
+    email TEXT
+);
+
+INSERT INTO Employee (full_name, position, phone, email) VALUES
+('Иван Иванов', 'Менеджер', '89991111111', 'ivanov@mail.ru'),
+('Петр Петров', 'Логист', '89992222222', 'petrov@mail.ru');
+
+
+CREATE TABLE Vehicle (
+    vehicle_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    vehicle_type TEXT,
+    vehicle_number TEXT NOT NULL,
+    capacity REAL,
+    status TEXT
+);
+
+INSERT INTO Vehicle (vehicle_type, vehicle_number, capacity, status) VALUES
+('Тент', 'А123ВС77', 20, 'available'),
+('Рефрижератор', 'В456СD77', 15, 'busy');
+
+
+CREATE TABLE Request (
+    request_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    client_id INTEGER NOT NULL,
+    request_date TEXT NOT NULL,
+    cargo_weight REAL,
+    route_from TEXT,
+    route_to TEXT,
+    payment_terms TEXT,
+    status TEXT
+);
+
+INSERT INTO Request (
+    client_id, request_date, cargo_weight,
+    route_from, route_to, payment_terms, status
+) VALUES
+(1, '2026-05-05', 10, 'Москва', 'Казань', 'prepayment', 'in_progress'),
+(2, '2026-04-15', 8, 'Москва', 'Сочи', 'prepayment', 'new');
+
+
+CREATE TABLE Document (
+    document_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    request_id INTEGER NOT NULL,
+    document_type TEXT,
+    document_date TEXT
+);
+
+INSERT INTO Document (request_id, document_type, document_date) VALUES
+(1, 'Заявка', '2026-05-05'),
+(2, 'Заявка', '2026-04-15');
+
+
+CREATE TABLE Invoice (
+    invoice_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    request_id INTEGER NOT NULL,
+    invoice_date TEXT NOT NULL,
+    amount REAL NOT NULL,
+    due_date TEXT,
+    invoice_type TEXT,
+    status TEXT
+);
+
+INSERT INTO Invoice (
+    request_id, invoice_date, amount, due_date, invoice_type, status
+) VALUES
+(1, '2026-05-06', 100000, '2026-05-08', 'prepayment', 'unpaid'),
+(2, '2026-04-16', 80000, '2026-04-18', 'prepayment', 'unpaid');
+
+
+CREATE TABLE Payment (
+    payment_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    invoice_id INTEGER NOT NULL,
+    payment_method TEXT,
+    payment_date TEXT,
+    amount REAL NOT NULL,
+    status TEXT
+);
+
+INSERT INTO Payment (
+    invoice_id, payment_method, payment_date, amount, status
+) VALUES
+(2, 'bank_transfer', '2026-04-20', 30000, 'completed');
+
+
+CREATE TABLE Transportation (
+    transportation_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    request_id INTEGER NOT NULL UNIQUE,
+    vehicle_id INTEGER NOT NULL,
+    employee_id INTEGER NOT NULL,
+    transportation_date TEXT,
+    status TEXT
+);
+
+INSERT INTO Transportation (
+    request_id, vehicle_id, employee_id,
+    transportation_date, status
+) VALUES
+(1, 1, 2, '2026-05-08', 'in_progress');
+
+SELECT 'Текущий месяц' AS period,
+       SUM(CASE
+            WHEN i.invoice_date BETWEEN '2026-05-01' AND '2026-05-31'
+            AND (i.amount - IFNULL(p.paid,0)) > 0
+            THEN 1 ELSE 0
+       END) AS clients_with_debt,
+       
+       SUM(CASE
+            WHEN i.invoice_date BETWEEN '2026-05-01' AND '2026-05-31'
+            THEN (i.amount - IFNULL(p.paid,0))
+            ELSE 0
+       END)  AS total_debt
+
+FROM Invoice i
+LEFT JOIN (
+    SELECT invoice_id, SUM(amount) AS paid
+    FROM Payment
+    GROUP BY invoice_id
+) p ON p.invoice_id = i.invoice_id
+WHERE i.invoice_type = 'prepayment'
+
+UNION ALL
+
+SELECT 'Предыдущий месяц' AS period,
+       SUM(CASE
+            WHEN i.invoice_date BETWEEN '2026-04-01' AND '2026-04-30'
+            AND (i.amount - IFNULL(p.paid,0)) > 0
+            THEN 1 ELSE 0
+       END),
+       
+       SUM(CASE
+            WHEN i.invoice_date BETWEEN '2026-04-01' AND '2026-04-30'
+            THEN (i.amount - IFNULL(p.paid,0))
+            ELSE 0
+       END)
+
+FROM Invoice i
+LEFT JOIN (
+    SELECT invoice_id, SUM(amount) AS paid
+    FROM Payment
+    GROUP BY invoice_id) p
+    ON p.invoice_id = i.invoice_id
+WHERE i.invoice_type = 'prepayment';
