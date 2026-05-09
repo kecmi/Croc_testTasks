@@ -157,3 +157,7 @@ LEFT JOIN (
     GROUP BY invoice_id) p
     ON p.invoice_id = i.invoice_id
 WHERE i.invoice_type = 'prepayment';
+
+--period	clients_with_debt	total_debt
+--Текущий месяц	1	100000
+--Предыдущий месяц	1	50000
